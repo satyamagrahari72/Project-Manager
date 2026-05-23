@@ -1,0 +1,113 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  name      String
+  email     String   @unique
+  password  String
+  role      String   @default("MEMBER")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  ownedProjects  Project[]
+  assignedTasks  Task[]
+  projectMembers ProjectMember[]
+  notifications  Notification[]
+  activityLogs   ActivityLog[]
+  refreshTokens  RefreshToken[]
+}
+
+model Project {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  title       String
+  description String?
+  status      String   @default("ACTIVE")
+  deadline    DateTime?
+  ownerId     String   @db.ObjectId
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  owner         User            @relation(fields: [ownerId], references: [id])
+  members       ProjectMember[]
+  tasks         Task[]
+  notifications Notification[]
+
+  @@unique([title, ownerId])
+}
+
+model Task {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  title       String
+  description String?
+  status      String   @default("TODO")
+  priority    String   @default("MEDIUM")
+  assigneeId  String?  @db.ObjectId
+  projectId   String   @db.ObjectId
+  dueDate     DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  assignee      User?          @relation(fields: [assigneeId], references: [id])
+  project       Project        @relation(fields: [projectId], references: [id])
+  notifications Notification[]
+  activityLogs  ActivityLog[]
+}
+
+model ProjectMember {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  projectId String   @db.ObjectId
+  role      String   @default("MEMBER")
+  joinedAt  DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id])
+  project Project @relation(fields: [projectId], references: [id])
+
+  @@unique([userId, projectId])
+}
+
+model Notification {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  title     String
+  message   String
+  read      Boolean  @default(false)
+  taskId    String?  @db.ObjectId
+  projectId String?  @db.ObjectId
+  createdAt DateTime @default(now())
+
+  user    User     @relation(fields: [userId], references: [id])
+  task    Task?    @relation(fields: [taskId], references: [id])
+  project Project? @relation(fields: [projectId], references: [id])
+}
+
+model ActivityLog {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  actorId   String   @db.ObjectId
+  action    String
+  target    String
+  targetId  String?
+  taskId    String?  @db.ObjectId
+  projectId String?  @db.ObjectId
+  createdAt DateTime @default(now())
+
+  actor User  @relation(fields: [actorId], references: [id])
+  task  Task? @relation(fields: [taskId], references: [id])
+}
+
+model RefreshToken {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  token     String   @unique
+  userId    String   @db.ObjectId
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+}
